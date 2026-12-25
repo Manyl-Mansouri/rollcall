@@ -39,9 +39,10 @@ ID=$(security find-identity -v -p codesigning | awk -v kinds="$KINDS" '$0 ~ kind
 codesign --force --options runtime --sign "${ID:--}" "$A"
 [ "${1:-}" = --no-install ] && exit
 if [ "${1:-}" = --release ]; then
-  rm -f "build/Rollcall-$VERSION.zip"; ditto -c -k --keepParent "$A" "build/Rollcall-$VERSION.zip"
+  rm -f "build/Rollcall-$VERSION.zip"; ditto -c -k --keepParent "$A" "build/Rollcall-$VERSION.zip"; rm -rf "$A"
   echo "Made build/Rollcall-$VERSION.zip"; exit
 fi
 pkill -x Rollcall || true; sleep 1
-rm -rf /Applications/Rollcall.app; cp -R "$A" /Applications/
+# Moved, not copied: with a second copy around, macOS may open that one at login.
+rm -rf /Applications/Rollcall.app; mv "$A" /Applications/
 open /Applications/Rollcall.app ${1:+--args "$@"}

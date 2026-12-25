@@ -32,6 +32,14 @@ final class RemoteReader {
 
     private static let tag = "Tag=rollcall-app"
 
+    /// Read once at launch, so reconnecting still works if the app is moved, replaced or deleted while it runs.
+    private static var collectors: [String: Data] = [:]
+    static func loadCollectors() {
+        for k in [Kind.mac, .linux, .windows] {
+            collectors[k.collector] = Bundle.main.resourceURL.flatMap { try? Data(contentsOf: $0.appendingPathComponent(k.collector)) }
+        }
+    }
+
     /// If the app crashed, its ssh connections carry on without it. Close those (and only those) at launch.
     static func clearOrphans() {
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
@@ -56,9 +64,9 @@ final class RemoteReader {
 
     private func connect(_ kind: Kind) {
         let me = run
-        let file = Bundle.main.resourceURL!.appendingPathComponent(kind.collector)
+        guard let script = Self.collectors[kind.collector], !script.isEmpty else { fail("Rollcall is missing some of its own files. Install it again"); return }
         let parser = Parser { [weak self] s in Task { @MainActor in self?.got(s, me) } }
-        launch(kind.command, script: try? Data(contentsOf: file), output: { parser.feed($0) }) { [weak self] _, why in
+        launch(kind.command, script: script, output: { parser.feed($0) }) { [weak self] _, why in
             if let self, me == self.run { self.fail(why) }
         }
     }

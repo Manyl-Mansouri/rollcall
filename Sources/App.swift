@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 
 @main @MainActor
@@ -19,7 +20,9 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDel
         signal(SIGPIPE, SIG_IGN); signal(SIGTERM, SIG_IGN)
         let t = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)   // close the connections even when killed
         t.setEventHandler { NSApp.terminate(nil) }; t.resume(); term = t
-        RemoteReader.clearOrphans()
+        RemoteReader.clearOrphans(); RemoteReader.loadCollectors()
+        // Opening at login can be tied to another copy of the app, such as a build folder's. Tie it to the installed one.
+        if Bundle.main.bundlePath.hasPrefix("/Applications/"), SMAppService.mainApp.status == .enabled { try? SMAppService.mainApp.register() }
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.target = self; item.button?.action = #selector(toggle)
         state.expandedChanged = { [weak self] in self?.tick() }
