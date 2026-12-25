@@ -6,6 +6,13 @@ final class LocalReader {
     private var ticks: (busy: UInt64, all: UInt64)?
     private let chip: String, ram: Double, boot: Double
 
+    /// Only laptops have a battery.
+    static var isLaptop: Bool {
+        let battery = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
+        guard battery != 0 else { return false }
+        IOObjectRelease(battery); return true
+    }
+
     init() {
         chip = Self.string("machdep.cpu.brand_string")
         ram = Double(ProcessInfo.processInfo.physicalMemory)

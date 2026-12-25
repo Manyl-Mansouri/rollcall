@@ -5,7 +5,7 @@ import SwiftUI
 final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
     static func main() { let a = App(); NSApplication.shared.delegate = a; withExtendedLifetime(a) { NSApplication.shared.run() } }
 
-    private let local = Machine(id: "local", title: "This Mac", icon: "laptopcomputer")
+    private let local = Machine(id: "local", title: "This Mac", icon: LocalReader.isLaptop ? "laptopcomputer" : "desktopcomputer")
     private var machines: [Machine] { state.machines }
     private let settings = SettingsState(Entry.load())
     private var window: NSWindow?
@@ -25,6 +25,11 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDel
         state.expandedChanged = { [weak self] in self?.tick() }
 
         state.openSettings = { [weak self] in self?.showSettings() }
+        state.addMachine = { [weak self] in
+            guard let self else { return }
+            if self.settings.draft.isEmpty { self.settings.draft.append(Entry()) }
+            self.showSettings()
+        }
         NSApp.mainMenu = Self.menu()
         apply(settings.saved)
         let w = NSWorkspace.shared.notificationCenter
@@ -37,7 +42,10 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDel
             snapshot(to: CommandLine.arguments[i + 1]); return
         }
         if CommandLine.arguments.contains("--settings") { showSettings() }
-        if CommandLine.arguments.contains("--open") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.toggle() } }
+        // The very first time, open the panel: there's no Dock icon, and one small bar is easy to miss.
+        let first = settings.saved.isEmpty && !UserDefaults.standard.bool(forKey: "opened")
+        UserDefaults.standard.set(true, forKey: "opened")
+        if first || CommandLine.arguments.contains("--open") { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.toggle() } }
     }
     func applicationWillTerminate(_ n: Notification) { remotes.forEach { $0.stop() } }
 

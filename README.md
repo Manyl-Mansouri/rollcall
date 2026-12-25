@@ -27,7 +27,7 @@ It keeps no history beyond those five minutes and sends no notifications. If you
 
 ## Install on macOS
 
-There's no ready-made download yet, so you build it yourself. You need macOS 15 or later and Apple's command line tools (`xcode-select --install`).
+There's no ready-made download yet, so you build it yourself. It takes about a minute. You need macOS 15 or later and Apple's command line tools (`xcode-select --install`).
 
 ```bash
 git clone https://github.com/Manyl-Mansouri/rollcall.git
@@ -35,7 +35,10 @@ cd rollcall
 ./build.sh
 ```
 
-This builds Rollcall, puts it in your Applications folder and opens it. If macOS asks to let it find devices on your local network, allow it; otherwise it can't reach machines at home.
+This builds Rollcall, puts it in your Applications folder and opens its panel. Rollcall lives in the menu bar, with no Dock icon: look for a small upright bar near the clock. If macOS asks to let it find devices on your local network, allow it; otherwise it can't reach machines at home.
+
+- **Update:** in the same folder, run `git pull`, then `./build.sh`. Your machines are kept.
+- **Remove:** turn off **Open at login** in Rollcall's settings, choose **Quit**, and move Rollcall from Applications to the Trash. `defaults delete com.manyl.rollcall` clears its saved settings. There's nothing to clean up on the other machines.
 
 ## Add a Mac, Linux or Windows machine
 
@@ -53,6 +56,18 @@ Each machine needs:
 3. **One connection from Terminal first** (`ssh user@address`), so you can check and accept its identity. Rollcall never accepts an unknown machine for you.
 
 For a custom port or a jump host, add the machine to `~/.ssh/config` and use its name there.
+
+### When a machine won't connect
+
+The panel says why, and Rollcall keeps trying by itself, about once a minute.
+
+| It says | What to do |
+|---|---|
+| Off, or not on this network | Check that the machine is awake and that `ssh user@address` works from Terminal. |
+| Local Network access is turned off | Allow Rollcall in System Settings > Privacy & Security > Local Network. |
+| First connection: run "ssh ..." once in Terminal | Do that, and accept the machine's key. |
+| It refused the sign-in | Set up a key (step 2). If the key has a passphrase, run `ssh-add --apple-use-keychain` with it once. |
+| Its SSH identity has changed | If you reinstalled that machine, run `ssh-keygen -R address`, then connect once from Terminal. |
 
 ## How it works: monitoring over SSH, without an agent
 

@@ -5,6 +5,7 @@ import SwiftUI
     var machines: [Machine] = []
     var contentHeight: CGFloat = 400   // remembered so the panel opens at the right size
     @ObservationIgnored var openSettings: () -> Void = {}
+    @ObservationIgnored var addMachine: () -> Void = {}
     @ObservationIgnored var expandedChanged: () -> Void = {}
 }
 
@@ -22,6 +23,16 @@ struct PanelView: View {
                             state.expandedChanged()
                         }
                         if m.id != state.machines.last?.id { Divider() }
+                    }
+                    if state.machines.count == 1 {
+                        Divider()
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Watch your other computers here too: any Mac, Linux or Windows machine you can reach over SSH.")
+                                .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                            Button("Add a machine") { state.addMachine() }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).padding(.vertical, 12)
                     }
                 }
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { state.contentHeight = $0 }
