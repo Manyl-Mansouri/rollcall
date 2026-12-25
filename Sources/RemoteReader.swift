@@ -120,6 +120,7 @@ final class RemoteReader {
         if e.contains("Host key verification failed") { return "First connection: run \u{201C}ssh \(host)\u{201D} once in Terminal and accept its key" }
         if e.contains("Permission denied") { return "It refused the sign-in. It needs an SSH key that works without typing a password" }
         if e.contains("Connection refused") { return "It's on, but SSH is turned off" }
+        if e.contains("invalid characters") { return "That isn't an address. Use user@address, or a name from ~/.ssh/config for a custom port" }
         if e.contains("Could not resolve") { return "Off, not on this network, or the address is wrong" }
         if e.contains("timed out") || e.contains("No answer") || e.isEmpty { return "Off, or not on this network" }
         return String(e.split(separator: "\n").last ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
