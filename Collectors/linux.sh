@@ -78,6 +78,6 @@ BEGIN {
     fflush()
     oldall=all; oldidle=idle; seen=1
     if (system("sleep " wait)) exit
-    wait=5
+    wait=10
   }
 }'

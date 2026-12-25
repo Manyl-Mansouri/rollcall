@@ -158,7 +158,7 @@ private struct Spark: View {
     let values: [Double]
     var body: some View {
         Canvas { c, size in
-            let step = size.width / 59, x0 = size.width - step * Double(max(0, values.count - 1))
+            let step = size.width / 29, x0 = size.width - step * Double(max(0, values.count - 1))
             func y(_ v: Double) -> Double { size.height - 1 - (size.height - 2) * v / 100 }
             c.fill(Path(CGRect(x: 0, y: size.height - 1, width: size.width, height: 1)), with: .color(.primary.opacity(0.1)))
             guard values.count > 1 else { return }

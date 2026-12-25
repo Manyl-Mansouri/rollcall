@@ -37,5 +37,5 @@ while($true){
   $prev=$cur; $last=$now
   add end
   try{ $out.Write($b.ToString()); $out.Flush() }catch{ exit }
-  Start-Sleep $wait; $wait=5
+  Start-Sleep $wait; $wait=10
 }

@@ -57,7 +57,7 @@ final class Machine: Identifiable {
             down = (s.netIn - sample.netIn) / dt; up = (s.netOut - sample.netOut) / dt
         }
         lastAt = now; sample = s; link = .live; problem = ""
-        history.append(s.cpu); if history.count > 60 { history.removeFirst() }
+        history.append(s.cpu); if history.count > 30 { history.removeFirst() }
     }
 
     /// The one thing worth saying about this machine, if any. A busy CPU is normal, so it isn't a warning.

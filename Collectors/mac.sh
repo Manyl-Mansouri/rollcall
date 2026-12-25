@@ -6,7 +6,7 @@ ncpu=$(sysctl -n hw.ncpu); total=$(sysctl -n hw.memsize); page=$(sysctl -n hw.pa
 wait=1
 while :; do
   cpu=$(iostat -n 0 -w $wait -c 2 | awk 'END{print $1+$2}')
-  wait=5
+  wait=10
   {
     printf 'info\t%s\t%s\n' "$(sysctl -n machdep.cpu.brand_string)" "$total"
     printf 'boot\t%s\n' "$(sysctl -n kern.boottime | sed 's/^{ sec = \([0-9]*\).*/\1/')"

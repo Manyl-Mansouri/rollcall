@@ -56,7 +56,7 @@ For a custom port or a jump host, add the machine to `~/.ssh/config` and use its
 
 ## How it works: monitoring over SSH, without an agent
 
-Rollcall reads the Mac it runs on through system calls. For every other machine it keeps one `ssh` connection open and sends a short script over it, which prints a few lines of numbers every five seconds. The scripts only read. They write no files, and they end when the connection closes.
+Rollcall reads the Mac it runs on through system calls. For every other machine it keeps one `ssh` connection open and sends a short script over it, which prints a few lines of numbers every ten seconds. The scripts only read. They write no files, and they end when the connection closes.
 
 - [`Collectors/mac.sh`](Collectors/mac.sh)
 - [`Collectors/linux.sh`](Collectors/linux.sh), which needs only `sh`, `awk`, `df`, `ls` and `sleep`, so it also runs on BusyBox

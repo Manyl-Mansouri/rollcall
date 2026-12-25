@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @main @MainActor
-final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
     static func main() { let a = App(); NSApplication.shared.delegate = a; withExtendedLifetime(a) { NSApplication.shared.run() } }
 
     private let local = Machine(id: "local", title: "This Mac", icon: "laptopcomputer")
@@ -10,7 +10,9 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let settings = SettingsState(Entry.load())
     private var window: NSWindow?
     private var remotes: [RemoteReader] = []
-    private let reader = LocalReader(), state = PanelState(), popover = NSPopover()
+    private let reader = LocalReader(), state = PanelState()
+    private var popover: NSPopover?   // only exists while the panel is open
+    private var drawn = "", said = ""   // what the menu bar shows now, so it is only redrawn when that changes
     private var item: NSStatusItem!, timer: Timer?, term: DispatchSourceSignal?, rendering = false
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -20,7 +22,6 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         RemoteReader.clearOrphans()
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.target = self; item.button?.action = #selector(toggle)
-        popover.behavior = .transient; popover.animates = false; popover.delegate = self
         state.expandedChanged = { [weak self] in self?.tick() }
 
         state.openSettings = { [weak self] in self?.showSettings() }
@@ -30,7 +31,7 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         w.addObserver(self, selector: #selector(sleep), name: NSWorkspace.willSleepNotification, object: nil)
         w.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
         _ = reader.read(withProcesses: false)   // first CPU reading needs something to compare with
-        schedule(every: 5); drawIcon()
+        schedule(every: 10); drawIcon()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.tick() }
         if let i = CommandLine.arguments.firstIndex(of: "--snapshot"), i + 1 < CommandLine.arguments.count {
             snapshot(to: CommandLine.arguments[i + 1]); return
@@ -42,7 +43,7 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     @objc private func sleep() { timer?.invalidate(); remotes.forEach { $0.stop() } }
     @objc private func wake() {
-        _ = reader.read(withProcesses: false); schedule(every: 5); remotes.forEach { $0.start() }
+        _ = reader.read(withProcesses: false); schedule(every: 10); remotes.forEach { $0.start() }
     }
 
     /// Matches the list of machines to the saved one, leaving connections that didn't change alone.
@@ -68,12 +69,12 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         })
     }
     private func showSettings() {
-        popover.performClose(nil)
+        popover?.performClose(nil)
         if window == nil {
             let host = NSHostingController(rootView: settingsView()); host.sizingOptions = .preferredContentSize
             let w = NSWindow(contentViewController: host)
             w.title = "Rollcall Settings"; w.styleMask = [.titled, .closable]; w.isReleasedWhenClosed = false
-            w.setContentSize(host.view.fittingSize); w.center(); window = w
+            w.setContentSize(host.view.fittingSize); w.center(); w.delegate = self; window = w
         }
         NSApp.activate(); window?.makeKeyAndOrderFront(nil)
     }
@@ -98,18 +99,21 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         t.tolerance = s / 5; RunLoop.main.add(t, forMode: .common); timer = t
     }
     private func tick() {
-        local.take(reader.read(withProcesses: (popover.isShown || rendering) && state.expanded == local.id))
+        local.take(reader.read(withProcesses: (popover != nil || rendering) && state.expanded == local.id))
         remotes.forEach { $0.check() }
         drawIcon()
     }
 
     @objc private func toggle() {
-        if popover.isShown { popover.performClose(nil); return }
+        if let popover { popover.performClose(nil); return }
         guard let b = item.button else { return }
         let host = NSHostingController(rootView: PanelView(state: state, maxHeight: (b.window?.screen?.visibleFrame.height ?? 800) - 30))
         host.sizingOptions = .preferredContentSize
-        popover.contentViewController = host
+        let popover = NSPopover()
+        popover.behavior = .transient; popover.animates = false; popover.delegate = self
+        popover.contentViewController = host; self.popover = popover
         popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
+        guard popover.isShown else { self.popover = nil; return }   // no place in the menu bar to open from
         NSApp.activate(); popover.contentViewController?.view.window?.makeKey()
         tick()
     }
@@ -145,11 +149,25 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             print(item.button?.toolTip ?? ""); NSApp.terminate(nil)
         }
     }
-    func popoverDidClose(_ n: Notification) { popover.contentViewController = nil }   // frees the view while it's hidden
+    // The panel and the settings window are thrown away when they close, and their memory goes back to the system.
+    func popoverDidClose(_ n: Notification) { popover?.contentViewController = nil; popover = nil; giveBackMemory() }
+    func windowWillClose(_ n: Notification) { window = nil; giveBackMemory() }
+    private func giveBackMemory() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { malloc_zone_pressure_relief(nil, 0) }
+    }
 
     /// One bar per machine, in panel order, filled to its CPU load. Orange or red means it needs a look; faint means unreachable.
     private func drawIcon() {
         let bars = machines.map { (live: $0.link == .live, cpu: $0.sample.cpu / 100, level: $0.level) }
+        let words = machines.map { m in m.link == .live ? "\(m.title): CPU \(Int(m.sample.cpu.rounded()))%" + (m.notice.map { ", \($0.1)" } ?? "") : "\(m.title): not reachable" }
+        if words.joined() != said {
+            said = words.joined()
+            item.button?.toolTip = words.joined(separator: "\n")
+            item.button?.setAccessibilityLabel("Rollcall. " + words.joined(separator: ". "))
+        }
+        let look = bars.map { "\($0.live) \($0.level) \(Int(28 * min(1, $0.cpu)))" }.joined(separator: "|")   // half a point is the smallest visible step
+        guard look != drawn else { return }
+        drawn = look
         let plain = bars.allSatisfy { $0.level == .ok }
         let image = NSImage(size: NSSize(width: 7 * bars.count, height: 16), flipped: false) { _ in
             for (i, b) in bars.enumerated() {
@@ -166,8 +184,5 @@ final class App: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         image.isTemplate = plain
         item.button?.image = image
-        let words = machines.map { m in m.link == .live ? "\(m.title): CPU \(Int(m.sample.cpu.rounded()))%" + (m.notice.map { ", \($0.1)" } ?? "") : "\(m.title): not reachable" }
-        item.button?.toolTip = words.joined(separator: "\n")
-        item.button?.setAccessibilityLabel("Rollcall. " + words.joined(separator: ". "))
     }
 }
